@@ -1,0 +1,20 @@
+Reporta pronto: http://localhost:3313 — MongoDB ligado.
+OK T1 criação e privacidade
+OK T2 fusão de cidadãos diferentes
+OK T3 mesmo cidadão não conta novamente
+OK T4 categoria diferente
+OK T5 replay exato e conflito
+OK T6 resolução e reforço recusado
+OK T7 pull e cursor
+OK Concorrência: duas comunicações, uma ocorrência
+OK Concorrência: mesmo cidadão reforça uma única vez
+OK Versões únicas em escritas concorrentes
+OK Mesma chave concorrente reproduz resposta
+OK Consulta de candidatas
+OK É outra exclui candidata
+OK Validações e 404
+14 grupos de verificações aprovados.
+OK MongoDB: dados e resposta idempotente sobrevivem ao reinício
+OK simulação: três POST 503, sem efeitos adicionais
+OK resposta perdida: socket fechado, repetição 201 e contador apenas +1
+OK índices reais: unicidade de chave, TTL 86400 s e categoria/estado

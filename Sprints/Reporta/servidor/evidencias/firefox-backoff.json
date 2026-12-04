@@ -1,0 +1,10 @@
+{
+  "browser": "Firefox real, Playwright headless",
+  "simular503": 3,
+  "intervalosMs": [
+    1306,
+    1437,
+    4211
+  ],
+  "chaveEstavel": true
+}

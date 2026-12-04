@@ -2,27 +2,86 @@
 <html lang="pt-PT">
 
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#155e75">
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="stylesheet" href="/estilos.css">
-    <title>Reporta</title>
-    <script src="/app.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#155e75">
+  <title>Reporta — Comunicar uma ocorrência</title>
+  <link rel="icon" type="image/png" href="/icones/icone-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/estilos.css">
+  <script src="/bd.js" defer></script>
+  <script src="/formulario.js" defer></script>
+  <script src="/app.js" defer></script>
 </head>
 
 <body>
-    <main>
-        <p class="etiqueta">Sprint E2-02</p>
-        <h1>Reporta</h1>
-        <p>Comunicar problemas na via pública.</p>
-        <section aria-labelledby="estado">
-            <h2 id="estado">Estrutura do projeto</h2>
-            <p>Este sprint prepara o contrato, o servidor e a PWA. O formulário e a sincronização serão desenvolvidos
-                nos próximos sprints.</p>
-            <p id="sw-estado" role="status">A registar o service worker…</p>
+  <a class="saltar" href="#principal">Saltar para o conteúdo</a>
+  <header>
+    <div>
+      <p class="marca">Reporta<span>O teu bairro, melhor.</span></p>
+      <p>Comunica problemas na via pública. Mesmo sem ligação.</p>
+    </div>
+    <p id="rede" role="status">A verificar ligação…</p>
+  </header>
+  <main id="principal">
+    <section class="estado">
+      <h1>Uma comunicação faz a diferença.</h1>
+      <p id="estado-sync" role="status" aria-live="polite">A preparar o armazenamento local…</p><button id="sincronizar"
+        type="button">Sincronizar agora</button><button id="instalar" type="button" hidden>Instalar Reporta</button>
+      <p id="armazenamento" class="ajuda"></p>
+    </section>
+    <div class="colunas">
+      <section class="painel" aria-labelledby="titulo-form">
+        <h2 id="titulo-form">Comunicar um problema</h2>
+        <form id="formulario">
+          <fieldset id="campos">
+            <legend class="sr-only">Dados da comunicação</legend>
+            <label for="categoria">Categoria</label><select id="categoria" name="categoria" required></select>
+            <label for="descricao">O que aconteceu?</label><textarea id="descricao" name="descricao" rows="4"
+              minlength="10" maxlength="500" required aria-describedby="descricao-ajuda"></textarea>
+            <p id="descricao-ajuda" class="ajuda">Entre 10 e 500 caracteres. Evita dados pessoais.</p>
+            <label for="fotografia">Fotografia (opcional)</label><input id="fotografia" type="file" accept="image/*"
+              capture="environment">
+            <p id="foto-info" class="ajuda">A imagem será reduzida para JPEG, até 300 KB.</p><img id="foto-preview"
+              class="preview" alt="Pré-visualização da fotografia escolhida" hidden>
+            <h3>Onde fica?</h3><button id="localizar" type="button">Usar a minha localização</button>
+            <p id="gps-estado" role="status">Usa o GPS ou preenche as coordenadas e a precisão estimada.</p>
+            <div class="coordenadas">
+              <div><label for="lat">Latitude</label><input id="lat" type="number" min="-90" max="90" step="any"
+                  required></div>
+              <div><label for="lng">Longitude</label><input id="lng" type="number" min="-180" max="180" step="any"
+                  required></div>
+              <div><label for="precisao">Precisão (m)</label><input id="precisao" type="number" min="0" step="any"
+                  required></div>
+            </div>
+            <p id="aviso-precisao" class="aviso" role="status"></p><button id="abrir-mapa" type="button">Ajustar ponto
+              no mapa</button>
+            <p id="mapa-estado" class="ajuda">Sem rede, o mapa não carrega; podes usar o GPS ou as coordenadas.</p>
+            <div id="mapa" hidden aria-label="Mapa para ajustar a localização"></div>
+            <button class="primario" type="submit">Guardar comunicação</button>
+          </fieldset>
+        </form>
+        <section id="candidatas" hidden aria-labelledby="candidatas-titulo">
+          <h3 id="candidatas-titulo" tabindex="-1">É o mesmo problema?</h3>
+          <p>Encontrámos ocorrências próximas. Confirma antes de guardar.</p>
+          <div id="candidata-atual"></div><button id="cancelar-candidatas" type="button">Voltar ao formulário</button>
         </section>
-    </main>
+        <p id="form-estado" role="status" aria-live="polite"></p>
+      </section>
+      <section class="painel" aria-labelledby="titulo-minhas">
+        <div class="cabecalho-lista">
+          <h2 id="titulo-minhas">As minhas comunicações</h2><span id="contagem"></span>
+        </div>
+        <p class="ajuda">Os dados são deste browser. Não apagues o armazenamento da aplicação enquanto tiveres
+          comunicações por enviar.</p>
+        <div id="lista" aria-live="polite"></div>
+      </section>
+    </div>
+    <footer>
+      <p id="cidadao" class="ajuda"></p>
+      <p>Reporta · Sprint E2-03 · Dados guardados neste dispositivo</p>
+    </footer>
+  </main>
 </body>
 
 </html>

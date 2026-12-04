@@ -4,3 +4,4 @@ servidor/dados/
 servidor/dados/*.json
 dados/*.json
 *.dados.json
+

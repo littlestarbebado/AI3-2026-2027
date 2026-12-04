@@ -1,0 +1,26 @@
+Reporta pronto: http://localhost:3313 — MongoDB ligado.
+OK T1 criação e privacidade
+OK T2 fusão de cidadãos diferentes
+OK T3 mesmo cidadão não conta novamente
+OK T4 categoria diferente
+OK T5 replay exato e conflito
+OK T6 resolução e reforço recusado
+OK T7 pull e cursor
+OK Concorrência: duas comunicações, uma ocorrência
+OK Concorrência: mesmo cidadão reforça uma única vez
+OK Versões únicas em escritas concorrentes
+OK Mesma chave concorrente reproduz resposta
+OK Consulta de candidatas
+OK É outra exclui candidata
+OK Validações e 404
+14 grupos de verificações aprovados.
+OK Firefox: SW ativo, sincronização inicial e layout móvel
+OK Firefox: abre offline, GPS, fotografia JPEG Blob e fila imediata
+OK Firefox: envio por SW, confirmação atómica e fotografia no servidor
+OK Firefox: PATCH chega à vista por pull, sem recarregar
+OK Firefox: consulta candidatas e É esta reforça
+OK Firefox: É outra cria ocorrência distinta
+OK Firefox: pendente offline fundida em ocorrência existente
+OK Firefox: 400 retido com erro, seguinte enviada
+OK Firefox: 410 retido e ação Comunicar como nova disponível
+OK Firefox: sem exceções JavaScript na página principal

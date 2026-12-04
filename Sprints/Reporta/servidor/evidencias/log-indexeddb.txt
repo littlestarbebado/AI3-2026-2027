@@ -1,0 +1,6 @@
+OK IndexedDB: identidade criada uma vez em transações concorrentes
+OK IndexedDB: fila ordenada, chave estável, tentativa e Blob
+OK IndexedDB: confirmação remove pendente, aponta minhas e atualiza ocorrência
+OK IndexedDB: replay antigo não faz regredir dados recebidos no pull
+OK IndexedDB: falha aborta ocorrências e cursor na mesma transação
+OK IndexedDB: vistas e filas filtradas por cidadão

@@ -1,0 +1,17 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');const {indexedDB}=require('fake-indexeddb');
+const dir=require('node:path').resolve(__dirname, '../servidor/public')+'/';let responder;let posts=0;
+const ctx=vm.createContext({indexedDB,crypto,Blob,Response,AbortController,setTimeout,clearTimeout,console,btoa:s=>Buffer.from(s,'binary').toString('base64'),fetch:async(url,op)=>{if(op&&op.method==='POST')posts++;return responder(url,op)}});
+vm.runInContext(fs.readFileSync(dir+'bd.js','utf8'),ctx);vm.runInContext(fs.readFileSync(dir+'sincronizacao.js','utf8'),ctx);
+const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json'}});
+(async()=>{const BD=ctx.BD,cid=await BD.obterCidadao();
+ for(let i=0;i<5;i++)await BD.acrescentarPendente({tipo:'ocorrencia',pedido:{descricao:'Comunicação '+i}},cid);
+ const codes=[400,404,409,410,201];const o={id:'87',estado:'aberta',versao:1,comunicacoes:1};
+ responder=(url,op)=>url==='/v1/categorias'?json([]):op&&op.method==='POST'?(()=>{const status=codes.shift();return status===201?json({resultado:'criada',ocorrencia:o},201):json({mensagem:'Erro ensaiado '+status},status)})():json({alteracoes:[{...o,versao:2}],cursor:2});
+ const r=await ctx.executarSincronizacao();assert.equal(r.recusadas,4);assert.equal(r.criadas,1);assert.equal(r.recebidas,1);const fila=await BD.lerPendentesDe(cid);assert.deepEqual(fila.map(p=>p.erroStatus),[400,404,409,410]);console.log('OK SW: 400/404/409/410 retêm, continuam para 201 e permitem pull');
+ const novo=await BD.acrescentarPendente({tipo:'ocorrencia',pedido:{}},cid);const seguinte=await BD.acrescentarPendente({tipo:'ocorrencia',pedido:{}},cid);
+ posts=0;responder=(url)=>url==='/v1/categorias'?json([]):json({},401);
+ const semId=await ctx.executarSincronizacao();assert.equal(semId.tipo,'identificacao-necessaria');assert.equal(posts,1);assert.equal((await BD.lerPendentesDe(cid)).find(p=>p.idLocal===novo).erro,null);console.log('OK SW: 401 pára sem rejeitar nem apagar pendentes');
+ posts=0;responder=(url)=>{if(url==='/v1/categorias')return json([]);throw new TypeError('Falha de rede ensaiada')};
+ await assert.rejects(ctx.executarSincronizacao());assert.equal(posts,1);assert((await BD.lerPendentesDe(cid)).some(p=>p.idLocal===novo));assert.equal((await BD.lerPendentesDe(cid)).find(p=>p.idLocal===seguinte).tentativas,0);console.log('OK SW: falha de rede rejeita, preserva a fila e não envia a seguinte');
+ posts=0;responder=(url)=>url==='/v1/categorias'?json([]):json({},503);await assert.rejects(ctx.executarSincronizacao());assert.equal(posts,1);console.log('OK SW: 503 rejeita sem apagar pendente');
+})().catch(e=>{console.error(e);process.exitCode=1});

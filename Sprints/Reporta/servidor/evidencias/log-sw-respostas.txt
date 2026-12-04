@@ -1,0 +1,4 @@
+OK SW: 400/404/409/410 retêm, continuam para 201 e permitem pull
+OK SW: 401 pára sem rejeitar nem apagar pendentes
+OK SW: falha de rede rejeita, preserva a fila e não envia a seguinte
+OK SW: 503 rejeita sem apagar pendente

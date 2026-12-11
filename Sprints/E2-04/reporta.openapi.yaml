@@ -1,0 +1,779 @@
+openapi: 3.0.3
+info:
+  title: Reporta API
+  version: 1.0.0
+  description: >-
+    Contrato final da API do Reporta (Sprint E2-04). Suporta cidadãos anónimos
+    via cabeçalho X-Cidadao (UUID) e cidadãos autenticados via cookie de sessão
+    HttpOnly (OAuth 2.0 com PKCE através do GitHub em modelo Backend for Frontend).
+servers:
+  - url: http://localhost:3000
+    description: Servidor local de desenvolvimento
+paths:
+  /v1/auth/github/inicio:
+    get:
+      summary: Iniciar autenticação OAuth 2.0 com PKCE (GitHub)
+      operationId: get__v1_auth_github_inicio
+      description: >-
+        Gera state e code_verifier aleatórios no servidor, guarda-os num cookie
+        HttpOnly temporário restrito a /v1/auth e redireciona para o fornecedor
+        com code_challenge (S256).
+      responses:
+        '302':
+          description: Redirecionamento para o endpoint de autorização do GitHub.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+              description: URL de autorização do GitHub com state, code_challenge e code_challenge_method=S256.
+            Set-Cookie:
+              schema:
+                type: string
+              description: Cookie temporário HttpOnly, Secure, SameSite=Lax com Path=/v1/auth e Max-Age=600.
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+        '503':
+          description: OAuth não configurado no servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/auth/github/retorno:
+    get:
+      summary: Callback OAuth 2.0 com validação de state e PKCE
+      operationId: get__v1_auth_github_retorno
+      description: >-
+        Valida o parâmetro state contra o cookie temporário (apagando-o sempre),
+        troca o authorization code pelo token no servidor com code_verifier,
+        obtém a identidade da conta e cria um cookie de sessão JWT HttpOnly.
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Authorization code devolvido pelo fornecedor.
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Valor anti-CSRF que deve coincidir com o cookie temporário.
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Código de erro devolvido pelo fornecedor (ex. access_denied).
+      responses:
+        '302':
+          description: >-
+            Redirecionamento para a aplicação (/?auth=ok com cookie de sessão,
+            ou /?auth=recusado se o utilizador recusar no fornecedor).
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Destino na aplicação cliente.
+            Set-Cookie:
+              schema:
+                type: string
+              description: Limpeza do cookie temporário e, em caso de sucesso, criação do cookie reporta_sessao (HttpOnly; Secure; SameSite=Lax).
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+        '400':
+          description: Parâmetro state em falta, expirado ou inválido, ou código em falta. Nenhuma sessão é criada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+        '503':
+          description: OAuth não configurado no servidor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/sessao:
+    get:
+      summary: Consultar estado da sessão atual
+      operationId: get__v1_sessao
+      responses:
+        '200':
+          description: Estado atual da sessão (autenticada ou anónima).
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sessao'
+    delete:
+      summary: Terminar sessão atual
+      operationId: delete__v1_sessao
+      description: Apaga o cookie de sessão no servidor sem afetar pendentes locais do cliente.
+      responses:
+        '204':
+          description: Sessão terminada.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Expira o cookie reporta_sessao (Max-Age=0).
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+  /v1/categorias:
+    get:
+      summary: Listar categorias e raios
+      operationId: get__v1_categorias
+      responses:
+        '200':
+          description: Categorias e respetivos raios em metros.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: public, max-age=86400
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Categoria'
+  /v1/ocorrencias/semelhantes:
+    get:
+      summary: Procurar até cinco candidatas por distância crescente
+      operationId: get__v1_ocorrencias_semelhantes
+      parameters:
+        - name: categoria
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/CategoriaId'
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lng
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+      responses:
+        '200':
+          description: Lista ordenada de até cinco ocorrências semelhantes dentro do raio da categoria.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - candidatas
+                properties:
+                  candidatas:
+                    type: array
+                    maxItems: 5
+                    items:
+                      type: object
+                      required:
+                        - ocorrencia
+                        - distancia
+                      properties:
+                        ocorrencia:
+                          $ref: '#/components/schemas/Ocorrencia'
+                        distancia:
+                          type: number
+                          minimum: 0
+        '400':
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/ocorrencias:
+    get:
+      summary: Listar ocorrências não resolvidas dentro da área
+      operationId: get__v1_ocorrencias
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          schema:
+            type: string
+          description: minLng,minLat,maxLng,maxLat; validar ordem e limites.
+      responses:
+        '200':
+          description: Ocorrências ativas para o mapa.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ocorrencia'
+        '400':
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+    post:
+      summary: Criar ou juntar uma comunicação
+      operationId: post__v1_ocorrencias
+      security:
+        - SessaoCookie: []
+        - CidadaoHeader: []
+      parameters:
+        - $ref: '#/components/parameters/XCidadao'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - categoria
+                - descricao
+                - localizacao
+              properties:
+                categoria:
+                  $ref: '#/components/schemas/CategoriaId'
+                descricao:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+                localizacao:
+                  $ref: '#/components/schemas/Localizacao'
+                fotografia:
+                  type: string
+                  pattern: '^data:image/jpeg;base64,'
+                  description: JPEG em data URL; imagem descodificada até 300 KB.
+                recusadas:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    oneOf:
+                      - type: string
+                      - type: integer
+      responses:
+        '201':
+          description: Nova ocorrência criada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            Location:
+              schema:
+                type: string
+              description: URI da ocorrência criada.
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+              description: true numa repetição com resposta guardada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - resultado
+                  - ocorrencia
+                properties:
+                  resultado:
+                    type: string
+                    enum:
+                      - criada
+                  ocorrencia:
+                    $ref: '#/components/schemas/Ocorrencia'
+        '200':
+          description: Ocorrência existente reforçada ou já comunicada pelo mesmo cidadão/conta.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            Location:
+              schema:
+                type: string
+              description: URI da ocorrência existente.
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+              description: true numa repetição com resposta guardada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - resultado
+                  - ocorrencia
+                properties:
+                  resultado:
+                    type: string
+                    enum:
+                      - reforcada
+                      - ja-comunicada
+                  ocorrencia:
+                    $ref: '#/components/schemas/Ocorrencia'
+        '400':
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Sessão inválida/expirada ou cabeçalho X-Cidadao em falta/inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Chave de idempotência reutilizada com outro corpo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '503':
+          description: Falha temporária simulada (Retry-After).
+          headers:
+            Retry-After:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/ocorrencias/{id}/reforcos:
+    post:
+      summary: Reforçar uma ocorrência
+      operationId: post__v1_ocorrencias_id_reforcos
+      security:
+        - SessaoCookie: []
+        - CidadaoHeader: []
+      parameters:
+        - $ref: '#/components/parameters/OcorrenciaId'
+        - $ref: '#/components/parameters/XCidadao'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comentario:
+                  type: string
+      responses:
+        '201':
+          description: Reforço registado.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            Location:
+              schema:
+                type: string
+              description: URI da ocorrência reforçada.
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+              description: true numa repetição com resposta guardada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - resultado
+                  - ocorrencia
+                properties:
+                  resultado:
+                    type: string
+                    enum:
+                      - reforcada
+                  ocorrencia:
+                    $ref: '#/components/schemas/Ocorrencia'
+        '200':
+          description: Cidadão ou conta já contou nesta ocorrência.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+            Location:
+              schema:
+                type: string
+              description: URI da ocorrência.
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+              description: true numa repetição com resposta guardada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - resultado
+                  - ocorrencia
+                properties:
+                  resultado:
+                    type: string
+                    enum:
+                      - ja-comunicada
+                  ocorrencia:
+                    $ref: '#/components/schemas/Ocorrencia'
+        '400':
+          description: Pedido inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Sessão inválida/expirada ou X-Cidadao em falta/inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso inexistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: Chave de idempotência reutilizada com outro corpo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '410':
+          description: Ocorrência resolvida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '503':
+          description: Falha temporária simulada (Retry-After).
+          headers:
+            Retry-After:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/ocorrencias/{id}/fotografia:
+    get:
+      summary: Obter fotografia
+      operationId: get__v1_ocorrencias_id_fotografia
+      parameters:
+        - $ref: '#/components/parameters/OcorrenciaId'
+      responses:
+        '200':
+          description: Fotografia JPEG.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Recurso inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/ocorrencias/alteracoes:
+    get:
+      summary: Obter alterações do cidadão ou conta desde o cursor
+      operationId: get__v1_ocorrencias_alteracoes
+      security:
+        - SessaoCookie: []
+        - CidadaoHeader: []
+      parameters:
+        - $ref: '#/components/parameters/XCidadao'
+        - name: desde
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Alterações incrementais para a identidade ativa.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - alteracoes
+                  - cursor
+                properties:
+                  alteracoes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Ocorrencia'
+                  cursor:
+                    type: integer
+                    minimum: 0
+        '400':
+          description: Parâmetro desde inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: Sessão inválida/expirada ou X-Cidadao em falta/inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /v1/admin/ocorrencias/{id}:
+    patch:
+      summary: Alterar estado administrativo
+      operationId: patch__v1_admin_ocorrencias_id
+      security:
+        - AdminToken: []
+      parameters:
+        - $ref: '#/components/parameters/OcorrenciaId'
+        - name: X-Admin-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - estado
+              properties:
+                estado:
+                  $ref: '#/components/schemas/EstadoOcorrencia'
+      responses:
+        '200':
+          description: Estado atualizado.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ocorrencia'
+        '400':
+          description: Estado inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '403':
+          description: Token de administração inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Recurso inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+components:
+  securitySchemes:
+    SessaoCookie:
+      type: apiKey
+      in: cookie
+      name: reporta_sessao
+      description: Cookie HttpOnly, Secure e SameSite=Lax com JWT assinado pelo servidor após autenticação OAuth 2.0 com PKCE.
+    CidadaoHeader:
+      type: apiKey
+      in: header
+      name: X-Cidadao
+      description: UUID anónimo gerado pelo dispositivo; utilizado apenas quando não existe cookie de sessão.
+    AdminToken:
+      type: apiKey
+      in: header
+      name: X-Admin-Token
+      description: Segredo administrativo para alterações de estado.
+  parameters:
+    OcorrenciaId:
+      name: id
+      in: path
+      required: true
+      schema:
+        oneOf:
+          - type: string
+          - type: integer
+    XCidadao:
+      name: X-Cidadao
+      in: header
+      required: false
+      description: Obrigatório apenas quando o pedido não transporta cookie de sessão válido.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CategoriaId:
+      type: string
+      enum:
+        - buraco
+        - semaforo
+        - iluminacao
+        - sinalizacao
+        - outro
+    EstadoOcorrencia:
+      type: string
+      enum:
+        - aberta
+        - em-resolucao
+        - resolvida
+    Categoria:
+      type: object
+      required:
+        - id
+        - nome
+        - raio
+      properties:
+        id:
+          $ref: '#/components/schemas/CategoriaId'
+        nome:
+          type: string
+        raio:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: Raio em metros.
+    Localizacao:
+      type: object
+      required:
+        - lat
+        - lng
+        - precisao
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        precisao:
+          type: number
+          minimum: 0
+          description: Precisão em metros.
+    Ocorrencia:
+      type: object
+      required:
+        - id
+        - categoria
+        - descricao
+        - localizacao
+        - temFotografia
+        - estado
+        - comunicacoes
+        - criadaEm
+        - atualizadaEm
+        - versao
+      properties:
+        id:
+          oneOf:
+            - type: string
+            - type: integer
+        categoria:
+          $ref: '#/components/schemas/CategoriaId'
+        descricao:
+          type: string
+          minLength: 10
+          maxLength: 500
+        localizacao:
+          $ref: '#/components/schemas/Localizacao'
+        temFotografia:
+          type: boolean
+        estado:
+          $ref: '#/components/schemas/EstadoOcorrencia'
+        comunicacoes:
+          type: integer
+          minimum: 1
+        criadaEm:
+          type: string
+          format: date-time
+        atualizadaEm:
+          type: string
+          format: date-time
+        versao:
+          type: integer
+          minimum: 1
+    Sessao:
+      type: object
+      required:
+        - autenticado
+      properties:
+        autenticado:
+          type: boolean
+        fornecedor:
+          type: string
+          example: github
+        nome:
+          type: string
+          example: Ana Silva
+        conta:
+          type: string
+          example: github:12345678
+    Erro:
+      type: object
+      required:
+        - erro
+        - mensagem
+      properties:
+        erro:
+          type: string
+        mensagem:
+          type: string

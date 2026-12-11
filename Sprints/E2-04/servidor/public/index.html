@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-PT">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#155e75">
+  <title>Reporta — Comunicar uma ocorrência</title>
+  <link rel="icon" type="image/png" href="/icones/icone-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/estilos.css">
+  <script src="/bd.js" defer></script>
+  <script src="/formulario.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+
+<body>
+  <a class="saltar" href="#principal">Saltar para o conteúdo</a>
+  <header>
+    <div>
+      <p class="marca">Reporta<span>O teu bairro, melhor.</span></p>
+      <p>Comunica problemas na via pública. Mesmo sem ligação.</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <p id="rede" role="status" class="estado-rede">A verificar ligação…</p>
+      <section class="barra-sessao" aria-label="Autenticação da conta">
+        <p id="sessao-estado" role="status">Modo anónimo</p>
+        <div class="sessao-botoes">
+          <a id="entrar-oauth" class="botao" href="/v1/auth/github/inicio">Entrar com GitHub</a>
+          <button id="sair-oauth" type="button" hidden>Sair</button>
+        </div>
+      </section>
+    </div>
+  </header>
+  <main id="principal">
+    <section id="aviso-sessao" class="aviso-sessao" role="alert" hidden>
+      <p><strong>Sessão expirada.</strong> As tuas comunicações pendentes continuam guardadas neste dispositivo e serão enviadas assim que entrares de novo.</p>
+      <a id="entrar-de-novo" class="botao primario-inline" href="/v1/auth/github/inicio">Entrar de novo</a>
+    </section>
+    <p id="auth-estado" class="aviso" role="status" aria-live="polite"></p>
+    <section class="estado">
+      <h1>Uma comunicação faz a diferença.</h1>
+      <p id="estado-sync" role="status" aria-live="polite">A preparar o armazenamento local…</p>
+      <div class="acoes-sync">
+        <button id="sincronizar" type="button">Sincronizar agora</button>
+        <button id="instalar" type="button" hidden>Instalar Reporta</button>
+      </div>
+      <p id="armazenamento" class="ajuda" role="status"></p>
+    </section>
+    <div class="colunas">
+      <section class="painel" aria-labelledby="titulo-form">
+        <h2 id="titulo-form">Comunicar um problema</h2>
+        <form id="formulario">
+          <fieldset id="campos">
+            <legend class="sr-only">Dados da comunicação</legend>
+            <label for="categoria">Categoria</label>
+            <select id="categoria" name="categoria" required></select>
+            <label for="descricao">O que aconteceu?</label>
+            <textarea id="descricao" name="descricao" rows="4" minlength="10" maxlength="500" required
+              aria-describedby="descricao-ajuda"></textarea>
+            <p id="descricao-ajuda" class="ajuda">Entre 10 e 500 caracteres. Evita dados pessoais.</p>
+            <label for="fotografia">Fotografia (opcional)</label>
+            <input id="fotografia" type="file" accept="image/*" capture="environment">
+            <p id="foto-info" class="ajuda">A imagem será reduzida para JPEG, até 300 KB.</p>
+            <img id="foto-preview" class="preview" alt="Pré-visualização da fotografia escolhida" hidden>
+            <h3>Onde fica?</h3>
+            <button id="localizar" type="button">Usar a minha localização</button>
+            <p id="gps-estado" role="status">Usa o GPS ou preenche as coordenadas e a precisão estimada.</p>
+            <div class="coordenadas">
+              <div><label for="lat">Latitude</label><input id="lat" type="number" min="-90" max="90" step="any"
+                  required></div>
+              <div><label for="lng">Longitude</label><input id="lng" type="number" min="-180" max="180" step="any"
+                  required></div>
+              <div><label for="precisao">Precisão (m)</label><input id="precisao" type="number" min="0" step="any"
+                  required></div>
+            </div>
+            <p id="aviso-precisao" class="aviso" role="status"></p>
+            <button id="abrir-mapa" type="button">Ajustar ponto no mapa</button>
+            <p id="mapa-estado" class="ajuda">Sem rede, o mapa não carrega; podes usar o GPS ou as coordenadas.</p>
+            <div id="mapa" hidden aria-label="Mapa para ajustar a localização"></div>
+            <button class="primario" type="submit">Guardar comunicação</button>
+          </fieldset>
+        </form>
+        <section id="candidatas" hidden aria-labelledby="candidatas-titulo">
+          <h3 id="candidatas-titulo" tabindex="-1">É o mesmo problema?</h3>
+          <p>Encontrámos ocorrências próximas. Confirma antes de guardar.</p>
+          <div id="candidata-atual"></div>
+          <button id="cancelar-candidatas" type="button">Voltar ao formulário</button>
+        </section>
+        <p id="form-estado" role="status" aria-live="polite"></p>
+      </section>
+      <section class="painel" aria-labelledby="titulo-minhas">
+        <div class="cabecalho-lista">
+          <h2 id="titulo-minhas">As minhas comunicações</h2>
+          <span id="contagem" class="contagem" aria-label="Total de comunicações">0</span>
+        </div>
+        <p class="ajuda">Os dados locais ficam guardados neste browser. Sair da conta não apaga pendentes nem o
+          histórico local.</p>
+        <div id="lista" aria-live="polite"></div>
+      </section>
+    </div>
+    <footer>
+      <p id="cidadao" class="ajuda"></p>
+      <p>Reporta · Sprint E2-04 · Dados guardados neste dispositivo</p>
+    </footer>
+  </main>
+</body>
+
+</html>

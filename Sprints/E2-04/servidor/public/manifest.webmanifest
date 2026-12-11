@@ -1,0 +1,13 @@
+{
+  "name": "Reporta — O teu bairro, melhor",
+  "short_name": "Reporta",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eff6f8",
+  "theme_color": "#155e75",
+  "lang": "pt-PT",
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

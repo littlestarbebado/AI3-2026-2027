@@ -51,7 +51,7 @@ Antes da implementação do sistema Reporta, identificaram-se os quatro riscos e
 ## 4. Respostas aos «Antes de avançar» (Etapas 4.1 e 4.2 — Revistas com MongoDB)
 
 ### 4.1 — Porque é que as respostas da API (`/v1/`) usam `no-store` (ou `private, no-store`) e não são guardadas na Cache API pelo Service Worker?
-A Cache API destina-se apenas aos recursos estáticos da interface (`interface-v2`: HTML, CSS, JS, manifesto e ícones). As respostas da API contêm estado dinâmico (contagens de comunicações, transições administrativas e dados privados de sessão). Se o Service Worker ou uma cache HTTP intermédia servisse respostas antigas de `/v1/`, o cliente poderia apresentar ocorrências já resolvidas, falhar a deteção de duplicados ou expor respostas de `/v1/sessao` e `/v1/ocorrencias/alteracoes` entre utilizadores. A persistência local dos dados dinâmicos é controlada explicitamente em **IndexedDB**.
+A Cache API destina-se apenas aos recursos estáticos da interface (HTML, CSS, JS, manifesto e ícones em `interface-v3`). As respostas da API contêm estado dinâmico (contagens de comunicações, transições administrativas e dados privados de sessão). Se o Service Worker ou uma cache HTTP intermédia servisse respostas antigas de `/v1/`, o cliente poderia apresentar ocorrências já resolvidas, falhar a deteção de duplicados ou expor respostas de `/v1/sessao` e `/v1/ocorrencias/alteracoes` entre utilizadores. A persistência local dos dados dinâmicos é controlada explicitamente em **IndexedDB**.
 
 ### 4.2 — Concorrência, atomicidade e persistência (revista após migração para MongoDB)
 1. **Da atomicidade síncrona em memória para MongoDB com serialização:**
@@ -98,15 +98,18 @@ Executados contra o servidor final (`node --env-file=.env servidor.js` com Mongo
 
 ## 7. Cenários (a) a (j) da Etapa 4.7 e Tabela de Gatilhos
 
-### Cenários verificados na versão a entregar
+### Registo de ensaios
+
+Para o vídeo, repetimos **(b), (d) e (f)** segundo o [enunciado, §4.7, ponto 23](https://github.com/cunhaestgv/AI3-2026-2027/issues/15). As restantes linhas são apontamentos anteriores. A sua correspondência com as letras do enunciado e as respetivas evidências continuam por rever.
+
 | Cenário | Descrição | Resultado esperado e observado | Evidência / Captura |
 |---|---|---|---|
 | **(a)** | Arranque e instalação da PWA + pré-cache da interface | SW `interface-v2` ativo; recursos estáticos em Cache API; `/v1/` nunca entra na cache. | `servidor/evidencias/log-sw-respostas.txt` |
-| **(b)** | Comunicação sem rede (offline) com fotografia | Formulário guarda pendente e Blob JPEG (≤ 300 KB) em IndexedDB (`⏳ Por enviar`); sem `POST` à rede; persiste após recarregar offline. | `servidor/evidencias/chromium-offline-pendente.png`, `firefox-offline-pendente.png` |
+| **(b)** | Regresso da rede com a aplicação fechada | Guardámos a comunicação offline e fechámos o Reporta antes de repor a rede. Com o Chrome aberto e zero separadores do Reporta, o MongoDB passou de zero para uma ocorrência. | [Vídeo, 00:00](video/reporta-demo.mp4) |
 | **(c)** | Reconexão e sincronização automática | Ao voltar a rede, o SW envia o `POST` com `Idempotency-Key`, move para `minhas` (`✓ Criada`) e atualiza estado via pull. | `servidor/evidencias/log-api-chromium.txt` |
-| **(d)** | Deteção de duplicados («É o mesmo problema?») | Pré-consulta apresenta candidatas; «É esta» envia reforço (`201`/`200`); «É outra» acrescenta a `recusadas` e cria nova ocorrência. | *(Atualizar captura na versão final)* |
+| **(d)** | Fusão ao sincronizar no Firefox | Outro cidadão comunicou o mesmo buraco offline a cerca de 8 m. Ao recuperar a ligação, a lista mostrou «Juntada». A pendente saiu da fila e `minhas` associou `idLocal = 1` ao ID de (b). O MongoDB manteve uma ocorrência com duas comunicações. | [Vídeo, 00:27](video/reporta-demo.mp4) · [Dados antes e depois](video/indexeddb-d.json) |
 | **(e)** | Perda de resposta (`SIMULAR_PERDA_RESPOSTA=1`) | Socket fechado após gravação no MongoDB; retransmissão com a mesma `Idempotency-Key` recebe `Idempotent-Replayed: true` sem duplicar. | `servidor/evidencias/log-persistencia-falhas.txt` |
-| **(f)** | Falha temporária `503` + *backoff* exponencial (Plano B no Firefox) | SW rejeita sem apagar pendente; `app.js` aplica `tempoDeEspera()` com *jitter* até o servidor responder `201`. | `servidor/evidencias/firefox-backoff-concluido.png`, `firefox-backoff.json` |
+| **(f)** | Perda da resposta a um reforço | Com `SIMULAR_PERDA_RESPOSTA=1`, o primeiro POST falhou com `ERR_EMPTY_RESPONSE`. «Sincronizar agora» repetiu o pedido com a mesma chave, cidadão e corpo. O segundo POST recebeu `201` com `Idempotent-Replayed: true`. O contador passou de 2 para 3. | [Vídeo, 01:02](video/reporta-demo.mp4) · Network a partir de 01:24 |
 | **(g)** | Erros permanentes (`400`, `404`, `409`, `410`) | Pendente é retida com selo `⚠ Erro` (não é repetida em ciclo infinito); no `410` surge o botão «Comunicar como nova». | `servidor/evidencias/chromium-estados-erros.png`, `firefox-estados-erros.png` |
 | **(h)** | Alteração administrativa (`PATCH`) e pull incremental | Estado muda para `Em resolução` / `Resolvida` e aparece na lista do cidadão sem recarregar a página. | `servidor/evidencias/log-api-firefox.txt` |
 | **(i)** | Utilização móvel e acessibilidade | Campos com `<label>`, foco visível, estados distinguíveis por símbolo + borda + texto (não só cor), alvos ≥ 44 px, auditoria Lighthouse Accessibility revista. | *(Acrescentar captura Lighthouse Mobile)* |
@@ -250,8 +253,13 @@ curl -i http://localhost:3000/v1/categorias
 Deve responder `HTTP/1.1 200 OK` com `Cache-Control: public, max-age=86400` e as 5 categorias em JSON.
 
 ### 10.2 Vídeo de Demonstração (até 3 minutos)
-- **Conteúdo:** cenários **(b)** (comunicação offline com fotografia), **(d)** (deteção de duplicados / «É o mesmo problema?») e **(f)** (simulação `503` com *backoff* exponencial e recuperação automática).
-- **Localização do vídeo:** `<INSERIR LINK OU CAMINHO DO VÍDEO — ex.: Moodle / Google Drive / OneDrive da ESTGV>`.
+[Ver o vídeo do Reporta](video/reporta-demo.mp4) · MP4 · 1 min 50 s · 1080p · legendas incorporadas
+
+Gravámos a versão local com `interface-v3`, em perfis de teste do Chrome e do Firefox e numa instância isolada do MongoDB. O vídeo usa dados fictícios, uma imagem de teste e o modo offline do browser. Mostra a saída da consulta ao MongoDB em (b), extratos do IndexedDB em (d) e o painel Network do service worker em (f). Os tempos de cada cenário estão na secção 7.
+
+No ensaio (f), limitámos o servidor de teste a um pedido por ligação HTTP (`maxRequestsPerSocket = 1`) para distinguir as duas tentativas no Network. Esta opção só foi usada no ambiente de gravação.
+
+No primeiro ensaio de (b), a ocorrência só chegou ao reabrir a aplicação. Corrigimos `pedirSync()` para registar o Background Sync mesmo offline e reservar o envio imediato para quando há rede. Num ensaio separado de atualização de `interface-v2` para `interface-v3`, confirmámos que o novo `app.js` ficou ativo após recarregar e que a pendente conservou o identificador local e a chave.
 
 ### 10.3 Ensaio em Clone Limpo e Tag Final
 - Clone limpo ensaiado em pasta separada (`reporta-entrega-teste`), criado `.env` a partir de `.env.exemplo`, executado `npm install` e `node --env-file=.env servidor.js`, verificado `T1` (`200 OK`), `testes/api.cjs` e `testes/oauth.cjs`.

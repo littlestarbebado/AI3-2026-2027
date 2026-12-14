@@ -1,0 +1,49 @@
+{
+  "before": [
+    {
+      "id": "e719954d-e069-4cf5-9ae1-1025b1749fc2",
+      "descricao": "Buraco junto à passadeira • Ensaio B",
+      "temFotografia": true,
+      "comunicacoes": 1
+    }
+  ],
+  "offline": {
+    "pendentes": [
+      {
+        "localizacao": {
+          "lat": 40.28107,
+          "lng": -7.504,
+          "precisao": 4
+        },
+        "chave": "97384745-9ad0-4dbb-af7f-9b27993807dd",
+        "idLocal": 1
+      }
+    ],
+    "minhas": [],
+    "ocorrencias": []
+  },
+  "online": {
+    "pendentes": [],
+    "minhas": [
+      {
+        "idLocal": 1,
+        "ocorrenciaId": "e719954d-e069-4cf5-9ae1-1025b1749fc2",
+        "resultado": "reforcada"
+      }
+    ],
+    "ocorrencias": [
+      {
+        "id": "e719954d-e069-4cf5-9ae1-1025b1749fc2",
+        "comunicacoes": 2
+      }
+    ]
+  },
+  "after": [
+    {
+      "id": "e719954d-e069-4cf5-9ae1-1025b1749fc2",
+      "descricao": "Buraco junto à passadeira • Ensaio B",
+      "temFotografia": true,
+      "comunicacoes": 2
+    }
+  ]
+}

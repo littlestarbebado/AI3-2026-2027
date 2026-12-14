@@ -1,6 +1,6 @@
 'use strict';
 importScripts('/bd.js', '/sincronizacao.js');
-const CACHE = 'interface-v2';
+const CACHE = 'interface-v3';
 const INTERFACE = ['/', '/index.html', '/estilos.css', '/app.js', '/formulario.js', '/bd.js', '/sincronizacao.js', '/manifest.webmanifest', '/icones/icone-192.png', '/icones/icone-512.png'];
 self.addEventListener('install', event => event.waitUntil((async () => { const cache = await caches.open(CACHE); await cache.addAll(INTERFACE); await self.skipWaiting(); })()));
 self.addEventListener('activate', event => event.waitUntil((async () => {

@@ -104,15 +104,21 @@ function proximaTentativa() {
 }
 
 async function pedirSync(forcar = false) {
-  if (!registo || !navigator.onLine || emPedido || (espera && !forcar)) return;
+  if (!registo || emPedido || (espera && !forcar)) return;
   emPedido = true;
   if (forcar && temporizador) { clearTimeout(temporizador); temporizador = null; espera = false; }
   try {
-    $('estado-sync').textContent = 'A sincronizar…';
     if ('sync' in registo) {
       try { await registo.sync.register('sincronizar-reporta'); usaPlanoB = false; }
       catch (_) { usaPlanoB = true; }
     } else usaPlanoB = true;
+    if (!navigator.onLine) {
+      $('estado-sync').textContent = usaPlanoB
+        ? 'Sem ligação. A sincronização será retomada com a página aberta quando a rede voltar.'
+        : 'Sem ligação. Sincronização em segundo plano pedida ao browser.';
+      return;
+    }
+    $('estado-sync').textContent = 'A sincronizar…';
     const worker = registo.active || navigator.serviceWorker.controller;
     if (!worker) throw new Error('Service worker ainda não está ativo.');
     worker.postMessage({ tipo: 'sincronizar' });
